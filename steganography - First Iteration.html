@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enhanced Steganography Tool</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // Icon Components
+        const Upload = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+        );
+
+        const Download = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+        );
+
+        const Lock = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+        );
+
+        const Unlock = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+            </svg>
+        );
+
+        const AlertCircle = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+        );
+
+        const Copy = () => (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+        );
+
+        const Plus = () => (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+        );
+
+        const Trash = () => (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+        );
+
+        // Password Strength Component
+        const PasswordStrength = ({ password }) => {
+            if (!password) return null;
+            
+            const getStrength = (pass) => {
+                let score = 0;
+                if (pass.length > 6) score++;
+                if (pass.length > 12) score++;
+                if (/[A-Z]/.test(pass)) score++;
+                if (/[0-9]/.test(pass)) score++;
+                if (/[^A-Za-z0-9]/.test(pass)) score++;
+                
+                return score < 2 ? 'weak' : score < 4 ? 'medium' : 'strong';
+            };
+            
+            const strength = getStrength(password);
+            const colors = {
+                weak: 'bg-red-500',
+                medium: 'bg-yellow-500',
+                strong: 'bg-green-500'
+            };
+            const textColors = {
+                weak: 'text-red-400',
+                medium: 'text-yellow-400',
+                strong: 'text-green-400'
+            };
+            
+            return (
+                <div className="mt-2">
+                    <div className="flex gap-1">
+                        {[1, 2, 3, 4, 5].map(i => (
+                            <div 
+                                key={i}
+                                className={`h-1 flex-1 rounded transition-all ${
+                                    password.length >= i*3 ? colors[strength] : 'bg-slate-600'
+                                }`}
+                            />
+                        ))}
+                    </div>
+                    <p className={`text-xs mt-1 ${textColors[strength]}`}>
+                        Password strength: <span className="font-semibold">{strength}</span>
+                    </p>
+                </div>
+            );
+        };
+
+        // Progress Bar Component
+        const ProgressBar = ({ progress, label }) => (
+            <div className="mt-4">
+                {label && <p className="text-purple-300 text-sm mb-1">{label}</p>}
+                <div className="w-full bg-slate-700 rounded-full h-3">
+                    <div 
+                        className="bg-gradient-to-r from-purple-600 to-pink-600 h-3 rounded-full transition-all duration-300 shadow-lg"
+                        style={{ width: `${progress}%` }}
+                    />
+                </div>
+                <p className="text-slate-400 text-xs mt-1 text-right">{Math.round(progress)}%</p>
+            </div>
+        );
+
+        function SteganographyTool() {
+            const [mode, setMode] = useState('encode');
+            const [messages, setMessages] = useState(['']);
+            const [currentMessageIndex, setCurrentMessageIndex] = useState(0);
+            const [password, setPassword] = useState('');
+            const [extractedMessage, setExtractedMessage] = useState('');
+            const [coverImage, setCoverImage] = useState(null);
+            const [stegoImage, setStegoImage] = useState(null);
+            const [error, setError] = useState('');
+            const [success, setSuccess] = useState('');
+            const [progress, setProgress] = useState(0);
+            const [analysisResult, setAnalysisResult] = useState('');
+            const [isProcessing, setIsProcessing] = useState(false);
+            const canvasRef = useRef(null);
+            const fileInputRef = useRef(null);
+
+            // Keyboard shortcuts
+            useEffect(() => {
+                const handleKeyPress = (e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault();
+                        if (mode === 'encode') encodeMessage();
+                        else decodeMessage();
+                    }
+                };
+                
+                document.addEventListener('keydown', handleKeyPress);
+                return () => document.removeEventListener('keydown', handleKeyPress);
+            }, [mode, messages, password, coverImage]);
+
+            const stringToBinary = (str) => {
+                return str.split('').map(char => 
+                    char.charCodeAt(0).toString(2).padStart(8, '0')
+                ).join('');
+            };
+
+            const binaryToString = (binary) => {
+                const bytes = binary.match(/.{1,8}/g);
+                return bytes ? bytes.map(byte => String.fromCharCode(parseInt(byte, 2))).join('') : '';
+            };
+
+            const encryptMessage = (msg, pass) => {
+                if (!pass) return msg;
+                let encrypted = '';
+                for (let i = 0; i < msg.length; i++) {
+                    const keyChar = pass.charCodeAt(i % pass.length);
+                    const msgChar = msg.charCodeAt(i);
+                    encrypted += String.fromCharCode(msgChar ^ keyChar);
+                }
+                return encrypted;
+            };
+
+            // Message compression
+            const compressMessage = (message) => {
+                try {
+                    return btoa(unescape(encodeURIComponent(message)));
+                } catch {
+                    return message;
+                }
+            };
+
+            const decompressMessage = (compressed) => {
+                try {
+                    return decodeURIComponent(escape(atob(compressed)));
+                } catch {
+                    return compressed;
+                }
+            };
+
+            // Calculate image capacity
+            const calculateCapacity = (image) => {
+                if (!image) return 0;
+                const pixels = image.width * image.height;
+                const bits = pixels * 3; // 3 bits per pixel (RGB channels)
+                const bytes = Math.floor(bits / 8);
+                return Math.max(0, bytes - 20); // Reserve 20 bytes for delimiter and metadata
+            };
+
+            // File validation
+            const handleImageUpload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                // Validate file type
+                const validTypes = ['image/png', 'image/jpeg', 'image/bmp'];
+                if (!validTypes.includes(file.type)) {
+                    setError('Please upload a PNG, JPEG, or BMP image');
+                    return;
+                }
+
+                // Validate file size (max 10MB)
+                if (file.size > 10 * 1024 * 1024) {
+                    setError('Image size too large. Maximum 10MB');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        setCoverImage(img);
+                        setError('');
+                        setSuccess('');
+                        setExtractedMessage('');
+                        setStegoImage(null);
+                        setAnalysisResult('');
+                        
+                        // Auto-analyze image
+                        analyzeImage(img);
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            };
+
+            // Steganalysis tool
+            const analyzeImage = (image) => {
+                const canvas = canvasRef.current;
+                const ctx = canvas.getContext('2d');
+                
+                canvas.width = image.width;
+                canvas.height = image.height;
+                ctx.drawImage(image, 0, 0);
+
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const data = imageData.data;
+                
+                let lsbDistribution = [0, 0];
+                const sampleSize = Math.min(10000, data.length);
+                
+                for (let i = 0; i < sampleSize; i += 4) {
+                    lsbDistribution[data[i] & 1]++;     // Red
+                    lsbDistribution[data[i+1] & 1]++;   // Green
+                    lsbDistribution[data[i+2] & 1]++;   // Blue
+                }
+                
+                const total = lsbDistribution[0] + lsbDistribution[1];
+                const ratio = Math.max(lsbDistribution[0], lsbDistribution[1]) / total;
+                
+                if (ratio > 0.7) {
+                    setAnalysisResult('High probability of hidden data detected');
+                } else if (ratio > 0.6) {
+                    setAnalysisResult('Possible hidden data detected');
+                } else {
+                    setAnalysisResult('No significant patterns detected');
+                }
+            };
+
+            // Multiple messages management
+            const addMessage = () => {
+                const newMessages = [...messages, ''];
+                setMessages(newMessages);
+                setCurrentMessageIndex(newMessages.length - 1);
+            };
+
+            const removeMessage = (index) => {
+                if (messages.length > 1) {
+                    const newMessages = messages.filter((_, i) => i !== index);
+                    setMessages(newMessages);
+                    setCurrentMessageIndex(Math.min(currentMessageIndex, newMessages.length - 1));
+                }
+            };
+
+            const updateMessage = (index, content) => {
+                const newMessages = [...messages];
+                newMessages[index] = content;
+                setMessages(newMessages);
+            };
+
+            const encodeMessage = async () => {
+                if (!coverImage) {
+                    setError('Please upload an image first');
+                    return;
+                }
+                
+                const currentMessage = messages[currentMessageIndex];
+                if (!currentMessage) {
+                    setError('Please enter a message to hide');
+                    return;
+                }
+
+                setIsProcessing(true);
+                setProgress(0);
+                setError('');
+
+                try {
+                    const canvas = canvasRef.current;
+                    const ctx = canvas.getContext('2d');
+                    
+                    canvas.width = coverImage.width;
+                    canvas.height = coverImage.height;
+                    ctx.drawImage(coverImage, 0, 0);
+
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const data = imageData.data;
+
+                    // Check capacity
+                    const maxCapacity = calculateCapacity(coverImage);
+                    if (currentMessage.length > maxCapacity) {
+                        setError(`Message too long. Maximum capacity: ${maxCapacity} characters`);
+                        setIsProcessing(false);
+                        return;
+                    }
+
+                    // Process message
+                    const finalMessage = password ? encryptMessage(currentMessage, password) : currentMessage;
+                    const compressedMessage = compressMessage(finalMessage);
+                    const messageWithDelimiter = compressedMessage + '###END###';
+                    const binaryMessage = stringToBinary(messageWithDelimiter);
+
+                    // Encode message with progress updates
+                    for (let i = 0; i < binaryMessage.length; i++) {
+                        // Update progress every 500 bits
+                        if (i % 500 === 0) {
+                            setProgress(Math.round((i / binaryMessage.length) * 100));
+                            await new Promise(resolve => setTimeout(resolve, 0));
+                        }
+                        
+                        const pixelIndex = Math.floor(i / 3) * 4;
+                        const channelIndex = i % 3;
+                        data[pixelIndex + channelIndex] = (data[pixelIndex + channelIndex] & 0xFE) | parseInt(binaryMessage[i], 10);
+                    }
+
+                    ctx.putImageData(imageData, 0, 0);
+                    setStegoImage(canvas.toDataURL('image/png'));
+                    setProgress(100);
+                    setSuccess(`Message successfully hidden in image! (Used ${Math.round((binaryMessage.length / (data.length * 3)) * 100)}% of capacity)`);
+                } catch (err) {
+                    setError('Encoding failed: ' + err.message);
+                } finally {
+                    setIsProcessing(false);
+                }
+            };
+
+            const decodeMessage = async () => {
+                if (!coverImage) {
+                    setError('Please upload an image first');
+                    return;
+                }
+
+                setIsProcessing(true);
+                setProgress(0);
+                setError('');
+
+                try {
+                    const canvas = canvasRef.current;
+                    const ctx = canvas.getContext('2d');
+                    
+                    canvas.width = coverImage.width;
+                    canvas.height = coverImage.height;
+                    ctx.drawImage(coverImage, 0, 0);
+
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const data = imageData.data;
+
+                    let binaryMessage = '';
+                    const delimiter = stringToBinary('###END###');
+                    let foundDelimiter = false;
+                    
+                    // Extract bits with progress updates
+                    for (let i = 0; i < data.length; i++) {
+                        // Update progress
+                        if (i % 10000 === 0) {
+                            setProgress(Math.round((i / data.length) * 100));
+                            await new Promise(resolve => setTimeout(resolve, 0));
+                        }
+                        
+                        const pixelIndex = Math.floor(i / 3) * 4;
+                        const channelIndex = i % 3;
+                        binaryMessage += (data[pixelIndex + channelIndex] & 1).toString();
+                        
+                        // Check for delimiter
+                        if (binaryMessage.length >= delimiter.length) {
+                            const lastBits = binaryMessage.slice(-delimiter.length);
+                            if (lastBits === delimiter) {
+                                binaryMessage = binaryMessage.slice(0, -delimiter.length);
+                                foundDelimiter = true;
+                                break;
+                            }
+                        }
+                        
+                        // Safety limit
+                        if (binaryMessage.length > 1000000) break;
+                    }
+
+                    setProgress(100);
+
+                    if (!foundDelimiter) {
+                        setError('No hidden message found or message is corrupted');
+                        setExtractedMessage('');
+                        return;
+                    }
+
+                    let decoded = binaryToString(binaryMessage);
+                    decoded = decompressMessage(decoded);
+                    
+                    if (password) {
+                        decoded = encryptMessage(decoded, password);
+                    }
+
+                    setExtractedMessage(decoded);
+                    setSuccess('Message successfully extracted!');
+                } catch (err) {
+                    setError('Decoding failed: ' + err.message);
+                } finally {
+                    setIsProcessing(false);
+                }
+            };
+
+            const downloadImage = () => {
+                if (!stegoImage) return;
+                
+                const link = document.createElement('a');
+                link.download = 'stego-image.png';
+                link.href = stegoImage;
+                link.click();
+            };
+
+            const copyToClipboard = async () => {
+                try {
+                    await navigator.clipboard.writeText(extractedMessage);
+                    setSuccess('Message copied to clipboard!');
+                    setTimeout(() => setSuccess(''), 2000);
+                } catch (err) {
+                    setError('Failed to copy message');
+                }
+            };
+
+            // Retry mechanism
+            const [retryCount, setRetryCount] = useState(0);
+
+            const decodeWithRetry = async () => {
+                let attempts = 0;
+                const maxAttempts = 3;
+                
+                while (attempts < maxAttempts) {
+                    try {
+                        await decodeMessage();
+                        break;
+                    } catch (error) {
+                        attempts++;
+                        if (attempts === maxAttempts) {
+                            setError(`Failed after ${maxAttempts} attempts: ${error.message}`);
+                        } else {
+                            setError(`Attempt ${attempts} failed, retrying...`);
+                            await new Promise(resolve => setTimeout(resolve, 1000));
+                        }
+                    }
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-4 md:p-8">
+                    <div className="max-w-6xl mx-auto">
+                        <div className="text-center mb-8">
+                            <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">Enhanced Steganography Tool</h1>
+                            <p className="text-purple-200">Hide and extract secret messages within images</p>
+                            <p className="text-slate-400 text-sm mt-2">
+                                Pro tip: Press Ctrl+Enter to quickly process images
+                            </p>
+                        </div>
+
+                        <div className="flex justify-center gap-4 mb-8">
+                            <button
+                                onClick={() => {
+                                    setMode('encode');
+                                    setError('');
+                                    setSuccess('');
+                                    setExtractedMessage('');
+                                    setStegoImage(null);
+                                }}
+                                className={`px-4 md:px-6 py-3 rounded-lg font-semibold flex items-center gap-2 transition-all ${
+                                    mode === 'encode'
+                                        ? 'bg-purple-600 text-white shadow-lg'
+                                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                                }`}
+                            >
+                                <Lock />
+                                Encode Message
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setMode('decode');
+                                    setError('');
+                                    setSuccess('');
+                                    setStegoImage(null);
+                                }}
+                                className={`px-4 md:px-6 py-3 rounded-lg font-semibold flex items-center gap-2 transition-all ${
+                                    mode === 'decode'
+                                        ? 'bg-purple-600 text-white shadow-lg'
+                                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                                }`}
+                            >
+                                <Unlock />
+                                Decode Message
+                            </button>
+                        </div>
+
+                        <div className="grid lg:grid-cols-2 gap-6 md:gap-8">
+                            <div className="bg-slate-800 rounded-xl p-4 md:p-6 shadow-2xl">
+                                <h2 className="text-xl md:text-2xl font-bold text-white mb-6">
+                                    {mode === 'encode' ? 'Hide Your Message' : 'Extract Hidden Message'}
+                                </h2>
+
+                                <div className="mb-6">
+                                    <label className="block text-purple-300 mb-2 font-semibold">
+                                        {mode === 'encode' ? 'Cover Image' : 'Stego Image'}
+                                    </label>
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleImageUpload}
+                                        className="hidden"
+                                    />
+                                    <button
+                                        onClick={() => fileInputRef.current.click()}
+                                        className="w-full bg-slate-700 hover:bg-slate-600 text-white py-3 rounded-lg flex items-center justify-center gap-2 transition-all"
+                                    >
+                                        <Upload />
+                                        Upload Image
+                                    </button>
+                                    {coverImage && (
+                                        <p className="text-green-400 text-sm mt-2">
+                                            ✓ Image loaded: {coverImage.width} × {coverImage.height} pixels
+                                            {mode === 'encode' && ` (Capacity: ${calculateCapacity(coverImage)} chars)`}
+                                        </p>
+                                    )}
+                                </div>
+
+                                {mode === 'encode' && (
+                                    <div className="mb-6">
+                                        <div className="flex justify-between items-center mb-2">
+                                            <label className="block text-purple-300 font-semibold">Secret Messages</label>
+                                            <button
+                                                onClick={addMessage}
+                                                className="text-purple-400 hover:text-purple-300 flex items-center gap-1 text-sm"
+                                            >
+                                                <Plus />
+                                                Add Message
+                                            </button>
+                                        </div>
+                                        
+                                        <div className="space-y-3 max-h-60 overflow-y-auto pr-2">
+                                            {messages.map((msg, index) => (
+                                                <div key={index} className="relative">
+                                                    <textarea
+                                                        value={msg}
+                                                        onChange={(e) => updateMessage(index, e.target.value)}
+                                                        placeholder={`Secret message ${index + 1}...`}
+                                                        className="w-full bg-slate-700 text-white p-3 rounded-lg h-24 resize-none focus:outline-none focus:ring-2 focus:ring-purple-500 pr-10"
+                                                    />
+                                                    {messages.length > 1 && (
+                                                        <button
+                                                            onClick={() => removeMessage(index)}
+                                                            className="absolute top-2 right-2 text-red-400 hover:text-red-300 p-1"
+                                                        >
+                                                            <Trash />
+                                                        </button>
+                                                    )}
+                                                    <p className="text-slate-400 text-sm mt-1">
+                                                        {msg.length} characters
+                                                    </p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        
+                                        <div className="flex gap-2 mt-2 overflow-x-auto">
+                                            {messages.map((_, index) => (
+                                                <button
+                                                    key={index}
+                                                    onClick={() => setCurrentMessageIndex(index)}
+                                                    className={`px-3 py-1 rounded text-sm whitespace-nowrap ${
+                                                        currentMessageIndex === index
+                                                            ? 'bg-purple-600 text-white'
+                                                            : 'bg-slate-700 text-slate-300'
+                                                    }`}
+                                                >
+                                                    Message {index + 1}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="mb-6">
+                                    <label className="block text-purple-300 mb-2 font-semibold">
+                                        Password (Optional)
+                                    </label>
+                                    <input
+                                        type="password"
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        placeholder="Enter password for encryption"
+                                        className="w-full bg-slate-700 text-white p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                    />
+                                    <PasswordStrength password={password} />
+                                </div>
+
+                                <button
+                                    onClick={mode === 'encode' ? encodeMessage : decodeWithRetry}
+                                    disabled={isProcessing}
+                                    className={`w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all shadow-lg ${
+                                        isProcessing ? 'opacity-50 cursor-not-allowed' : ''
+                                    }`}
+                                >
+                                    {isProcessing ? (
+                                        'Processing...'
+                                    ) : mode === 'encode' ? (
+                                        <>
+                                            <Lock />
+                                            Hide Message
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Unlock />
+                                            Extract Message
+                                        </>
+                                    )}
+                                </button>
+
+                                {isProcessing && (
+                                    <ProgressBar 
+                                        progress={progress} 
+                                        label={mode === 'encode' ? 'Encoding message...' : 'Decoding message...'} 
+                                    />
+                                )}
+
+                                {mode === 'encode' && stegoImage && (
+                                    <button
+                                        onClick={downloadImage}
+                                        className="w-full mt-4 bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all"
+                                    >
+                                        <Download />
+                                        Download Stego Image
+                                    </button>
+                                )}
+
+                                {error && (
+                                    <div className="mt-4 bg-red-900/50 border border-red-600 text-red-200 p-3 rounded-lg flex items-start gap-2">
+                                        <AlertCircle />
+                                        <span>{error}</span>
+                                    </div>
+                                )}
+                                {success && (
+                                    <div className="mt-4 bg-green-900/50 border border-green-600 text-green-200 p-3 rounded-lg">
+                                        {success}
+                                    </div>
+                                )}
+
+                                {mode === 'decode' && extractedMessage && (
+                                    <div className="mt-6">
+                                        <div className="flex justify-between items-center mb-2">
+                                            <label className="block text-purple-300 font-semibold">Extracted Message</label>
+                                            <button
+                                                onClick={copyToClipboard}
+                                                className="text-purple-400 hover:text-purple-300 flex items-center gap-1 text-sm"
+                                            >
+                                                <Copy />
+                                                Copy
+                                            </button>
+                                        </div>
+                                        <div className="bg-slate-700 text-white p-4 rounded-lg break-words whitespace-pre-wrap max-h-60 overflow-y-auto">
+                                            {extractedMessage}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="bg-slate-800 rounded-xl p-4 md:p-6 shadow-2xl">
+                                <h2 className="text-xl md:text-2xl font-bold text-white mb-6">Image Preview & Analysis</h2>
+                                <div className="bg-slate-700 rounded-lg p-4 min-h-[300px] md:min-h-[400px] flex items-center justify-center">
+                                    {coverImage ? (
+                                        <div className="text-center">
+                                            <img
+                                                src={mode === 'encode' && stegoImage ? stegoImage : coverImage.src}
+                                                alt="Preview"
+                                                className="max-w-full max-h-[300px] md:max-h-[350px] rounded-lg shadow-lg mx-auto"
+                                            />
+                                            <p className="text-slate-400 mt-4">
+                                                {coverImage.width} × {coverImage.height} pixels
+                                                {analysisResult && (
+                                                    <span className="block text-purple-300 mt-1">{analysisResult}</span>
+                                                )}
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="text-center text-slate-400">
+                                            <svg className="mx-auto mb-4 opacity-50" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                                <polyline points="21 15 16 10 5 21"></polyline>
+                                            </svg>
+                                            <p>No image uploaded</p>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="mt-6 bg-purple-900/30 border border-purple-600/50 rounded-lg p-4">
+                                    <h3 className="text-purple-300 font-semibold mb-2">Features:</h3>
+                                    <ul className="text-purple-200 text-sm space-y-1">
+                                        <li>• LSB steganography with RGB channels</li>
+                                        <li>• Password encryption (XOR cipher)</li>
+                                        <li>• Message compression for larger texts</li>
+                                        <li>• Multiple message support</li>
+                                        <li>• Steganalysis detection</li>
+                                        <li>• Progress tracking</li>
+                                        <li>• Capacity calculator</li>
+                                        <li>• File validation (PNG, JPEG, BMP)</li>
+                                    </ul>
+                                    <div className="mt-3 pt-3 border-t border-purple-600/30">
+                                        <h4 className="text-purple-300 font-semibold mb-1">Keyboard Shortcuts:</h4>
+                                        <p className="text-purple-200 text-sm">Ctrl+Enter - Process image</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <canvas ref={canvasRef} className="hidden" />
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<SteganographyTool />, document.getElementById('root'));
+    </script>
+</body>
+</html>
